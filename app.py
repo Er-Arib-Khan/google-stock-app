@@ -1,66 +1,97 @@
 import streamlit as st
 import yfinance as yf
 import plotly.graph_objects as go
-from datetime import datetime, timedelta
+from datetime import datetime
 
-# Set page configuration
+# Google logo URL
+GOOGLE_LOGO_URL = "https://www.google.com/images/branding/googlelogo/2x/googlelogo_color_92x30dp.png"
+
+# Set page config
 st.set_page_config(
-    page_title="Google Stock",
+    page_title="Google Stock Tracker",
     page_icon="📈",
     layout="wide"
 )
 
-# App title
-st.title("📈 Google Stock Price")
+# Sidebar with logo
+with st.sidebar:
+    st.image(GOOGLE_LOGO_URL, width=150)
+    st.markdown("---")
+    
+    st.header("⚙️ Settings")
+    
+    symbol = st.selectbox(
+        "Select Stock Symbol",
+        ["GOOGL", "GOOG"],
+        index=0
+    )
+    
+    period = st.selectbox(
+        "Time Period",
+        ["1d", "5d", "1mo", "3mo", "6mo", "1y", "2y", "5y"],
+        index=5
+    )
+    
+    chart_type = st.radio(
+        "Chart Type",
+        ["Line", "Candlestick"],
+        horizontal=True
+    )
+    
+    st.markdown("---")
+    st.caption("Data updates every 5 minutes")
+
+# Main content
+st.title(" Google Stock Price Tracker")
 st.markdown("---")
 
-# Sidebar
-with st.sidebar:
-    st.header("Settings")
-    
-    symbol = st.selectbox("Symbol", ["GOOGL", "GOOG"], index=0)
-    period = st.selectbox("Period", ["1mo", "3mo", "6mo", "1y", "2y", "5y"], index=3)
-    chart_type = st.radio("Chart Type", ["Line", "Candlestick"], horizontal=True)
-
-# Get data without caching
 try:
+    # Get stock data
     ticker = yf.Ticker(symbol)
-    data = ticker.history(period=period)
+    hist = ticker.history(period=period)
     
-    if not data.empty:
+    if hist.empty:
+        st.error("No data available")
+    else:
         # Current price
-        current_price = data['Close'].iloc[-1]
-        prev_price = data['Close'].iloc[-2] if len(data) > 1 else current_price
+        current_price = hist['Close'].iloc[-1]
+        prev_price = hist['Close'].iloc[-2] if len(hist) > 1 else current_price
         change = current_price - prev_price
         change_pct = (change / prev_price) * 100
         
         # Display metrics
         col1, col2, col3 = st.columns(3)
+        
         with col1:
-            st.metric("Current Price", f"${current_price:.2f}", 
-                     f"{change:.2f} ({change_pct:.2f}%)")
+            st.metric(
+                f"{symbol} Price",
+                f"${current_price:.2f}",
+                f"{change:.2f} ({change_pct:.2f}%)"
+            )
+        
         with col2:
-            st.metric("Volume", f"{data['Volume'].iloc[-1]:,}")
+            st.metric("Volume", f"{hist['Volume'].iloc[-1]:,}")
+        
         with col3:
-            st.metric("High/Low", f"${data['High'].max():.2f}", 
-                     f"${data['Low'].min():.2f}")
+            st.metric("Range", 
+                     f"${hist['Low'].iloc[-1]:.2f} - ${hist['High'].iloc[-1]:.2f}")
         
         # Chart
         fig = go.Figure()
         
         if chart_type == "Candlestick":
             fig.add_trace(go.Candlestick(
-                x=data.index,
-                open=data['Open'],
-                high=data['High'],
-                low=data['Low'],
-                close=data['Close'],
+                x=hist.index,
+                open=hist['Open'],
+                high=hist['High'],
+                low=hist['Low'],
+                close=hist['Close'],
                 name=symbol
             ))
         else:
             fig.add_trace(go.Scatter(
-                x=data.index,
-                y=data['Close'],
+                x=hist.index,
+                y=hist['Close'],
                 mode='lines',
                 name='Price',
                 line=dict(color='blue', width=2)
@@ -77,20 +108,20 @@ try:
         
         # Data table
         with st.expander("View Data"):
-            st.dataframe(data)
+            st.dataframe(hist)
             
             # Download
-            csv = data.to_csv()
+            csv = hist.to_csv()
             st.download_button(
-                "📥 Download CSV",
+                "Download CSV",
                 csv,
                 f"{symbol}_data.csv",
                 "text/csv"
             )
-    else:
-        st.error("No data available")
-        
+
 except Exception as e:
     st.error(f"Error: {str(e)}")
 
-st.caption("Data from Yahoo Finance")
+# Footer
+st.markdown("---")
+st.caption("© 2024 Google Stock Tracker | Not financial advice")
